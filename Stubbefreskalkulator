@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Stubbefresing Kalkulator</title>
+<style>
+body { font-family: Arial; max-width: 500px; margin: 30px auto; }
+input, button { width: 100%; padding: 10px; margin-top: 10px; }
+#result { margin-top: 20px; font-size: 18px; font-weight: bold; }
+.card { padding: 15px; border-radius: 8px; background: #f2f2f2; }
+</style>
+</head>
+<body>
+
+<h2>Pris kalkylator – Stubbefresing</h2>
+
+<div class="card">
+    <label>Diameter på stubbe (cm):</label>
+    <input id="diameter" type="number" min="1">
+
+    <label>Antall stubbar:</label>
+    <input id="antal" type="number" min="1">
+
+    <label>Kundens adresse:</label>
+    <input id="adresse" type="text" placeholder="Skriv adressen">
+
+    <button onclick="calculate()">Beregn pris</button>
+</div>
+
+<div id="result"></div>
+
+<script>
+
+// ----------- PRIS PER STUBBE ----------
+function getStubPrice(diameter) {
+    return diameter * 70; // 70 kr per cm
+}
+
+// ----------- HENT AVSTAND (GOOGLE API) ----------
+async function getDistance(address) {
+    const origin = "Siggerudveien 961, Norge";
+    const url = `https://maps.googleapis.com/maps/api/distancematrix/json?units=metric&origins=${encodeURIComponent(origin)}&destinations=${encodeURIComponent(address)}&key=YOUR_GOOGLE_API_KEY`;
+
+    const response = await fetch(url);
+    const data = await response.json();
+
+    const meters = data.rows[0].elements[0].distance.value;
+    const km = meters / 1000;
+    return km;
+}
+
+// ----------- HENT BOMPENG (TOLLGURU API) ----------
+async function getToll(origin, destination) {
+    const url = "https://dev.tollguru.com/v1/calc/route";
+    const body = {
+        "from": origin,
+        "to": destination,
+        "vehicle": { "type": "car" },
+        "departure_time": "2025-01-01T10:00:00"
+    };
+
+    const response = await fetch(url, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "x-api-key": "YOUR_TOLLGURU_API_KEY"
+        },
+        body: JSON.stringify(body)
+    });
+
+    const data = await response.json();
+    return data.route.summary.toll_costs.total || 0;
+}
+
+// ----------- HOVEDFUNKSJON ----------
+async function calculate() {
+    const diameter = parseFloat(document.getElementById("diameter").value);
+    const antal = parseInt(document.getElementById("antal").value);
+    const adresse = document.getElementById("adresse").value;
+
+    const prisPerStubbe = getStubPrice(diameter);
+
+    // AVSTAND
+    const km = await getDistance(adresse);
+    const leverans = km * 7; // 7 kr/km
+
+    // BOM
+    const bompeng = await getToll("Siggerudveien 961, Norge", adresse);
+
+    // TOTALT
+    const stubbPris = prisPerStubbe * antal;
+    const total = stubbPris + leverans + bompeng;
+
+    document.getElementById("result").innerHTML = `
+        Pris per stubbe: ${prisPerStubbe} kr<br>
+        Stubbefresing: ${stubbPris} kr<br>
+        Leverans (${km.toFixed(1)} km): ${leverans.toFixed(0)} kr<br>
+        Bompeng: ${bompeng} kr<br><br>
+        <strong>Totalpris: ${total.toFixed(0)} kr</strong>
+    `;
+}
+</script>
+
+</body>
+</html>
